@@ -89,19 +89,29 @@ function addRichText(target, html, linkKeywords = true) {
   return target;
 }
 
-function addEffect(target, value, original, linkKeywords = true) {
-  if (!comparing || value === original) return addRichText(target, value ?? "", linkKeywords);
+function effectText(node) {
+  return node.textContent.replace(/\s+/g, " ").trim();
+}
 
-  const before = addRichText(element("div", "", "comparison-side"), original ?? "", linkKeywords);
-  const after = addRichText(element("div", "", "comparison-side"), value ?? "", linkKeywords);
-  const text = (node) => node.textContent.replace(/\s+/g, " ").trim();
-  if (text(before) === text(after)) {
-    target.append(...after.childNodes);
-    return target;
-  }
+function sameSourceEffect(value, original) {
+  if (value === original) return true;
+  const template = document.createElement("template");
+  template.innerHTML = value ?? "";
+  const text = effectText(template.content);
+  template.innerHTML = original ?? "";
+  return text === effectText(template.content);
+}
+
+function addEffect(target, value, original, source, linkKeywords = true) {
+  const [english, originalEnglish] = source;
+  const currentText = value || english || "";
+  if (!comparing || sameSourceEffect(english, originalEnglish)) return addRichText(target, currentText, linkKeywords);
+
+  const before = addRichText(element("div", "", "comparison-side"), original || originalEnglish || "", linkKeywords);
+  const after = addRichText(element("div", "", "comparison-side"), currentText, linkKeywords);
   const empty = t("No effect", "无此效果");
-  if (!text(before)) before.textContent = empty;
-  if (!text(after)) after.textContent = empty;
+  if (!effectText(before)) before.textContent = empty;
+  if (!effectText(after)) after.textContent = empty;
   before.prepend(element("span", t("Base EE", "原 EE"), "comparison-label"));
   after.prepend(element("span", "DP", "comparison-label"));
   const arrow = element("span", "→", "comparison-arrow");
@@ -119,7 +129,8 @@ function createCluster(cluster, original) {
   const title = element("h3", name);
   title.append(element("span", t(`Tier ${cluster.tier}`, `第 ${cluster.tier} 阶`), "tier"));
   const flavor = addRichText(element("p", "", "flavor"), description);
-  const rewards = addEffect(element("div", "", "rewards"), rewardText, base?.rewards);
+  const rewards = addEffect(element("div", "", "rewards"), rewardText, base?.rewards,
+    [cluster.rewards, original?.rewards]);
   panel.append(title, flavor, rewards);
 
   const table = element("table", "", "node-table");
@@ -133,21 +144,29 @@ function createCluster(cluster, original) {
   const entries = [];
   const body = table.createTBody();
   const originalNodes = new Map(base?.nodes.map((node) => [node.id, node]));
+  const englishNodes = new Map(cluster.nodes.map((node) => [node.id, node]));
+  const originalEnglishNodes = new Map(original?.nodes.map((node) => [node.id, node]));
   for (const node of nodes) {
     const originalNode = originalNodes.get(node.id);
+    const english = englishNodes.get(node.id);
+    const originalEnglish = originalEnglishNodes.get(node.id);
     const row = body.insertRow();
     const number = element("th", node.id);
     number.scope = "row";
     row.append(number);
     const effects = row.insertCell();
-    if (node.implicit || originalNode?.implicit) {
-      const effect = addEffect(element("div", "", "effect implicit"), node.implicit, originalNode?.implicit);
+    if (node.implicit || originalNode?.implicit || english?.implicit || originalEnglish?.implicit) {
+      const effect = addEffect(element("div", "", "effect implicit"), node.implicit, originalNode?.implicit,
+        [english?.implicit, originalEnglish?.implicit]);
       effects.append(effect);
       entries.push(effect);
     }
     const originalChoices = new Map(originalNode?.choices.map((choice) => [choice.id, choice.description]));
+    const englishChoices = new Map(english?.choices.map((choice) => [choice.id, choice.description]));
+    const originalEnglishChoices = new Map(originalEnglish?.choices.map((choice) => [choice.id, choice.description]));
     for (const choice of node.choices) {
-      const effect = addEffect(element("div", "", "effect"), choice.description, originalChoices.get(choice.id));
+      const effect = addEffect(element("div", "", "effect"), choice.description, originalChoices.get(choice.id),
+        [englishChoices.get(choice.id), originalEnglishChoices.get(choice.id)]);
       effects.append(effect);
       entries.push(effect);
     }
@@ -165,7 +184,7 @@ function createArtifact(item, original) {
   image.width = image.height = 64;
   image.loading = "lazy";
   const description = addEffect(element("div", "", "artifact-description"), effect,
-    original && localize(original).description);
+    original && localize(original).description, [item.description, original?.description]);
   panel.append(element("h2", name), image, description);
   return { panel, title: [item.name, item.zh?.name].join(" "), entries: [description] };
 }
@@ -196,8 +215,10 @@ function createSkill(skill, bindDetails, original) {
   title.id = "skill-detail-title";
   const subtitle = [skill.school, skill.kind, skill.source].filter(Boolean);
   const metadata = element("p", subtitle.map(label).join(" · "), "skill-meta");
-  const description = addEffect(element("div", "", "skill-description"), text.description, base?.description);
-  const statsText = addEffect(element("div", "", "skill-meta"), text.statsText, base?.statsText);
+  const description = addEffect(element("div", "", "skill-description"), text.description, base?.description,
+    [skill.description, original?.description]);
+  const statsText = addEffect(element("div", "", "skill-meta"), text.statsText, base?.statsText,
+    [skill.statsText, original?.statsText]);
   const stats = element("dl", "", "skill-stats");
   for (const [heading, field] of [[t("AP", "行动点"), "ap"], [label("Source"), "sp"],
     [t("Cooldown", "冷却"), "cooldown"], [t("Memory", "记忆"), "memory"]]) {
@@ -484,7 +505,8 @@ function initialize() {
     get("keyword-name").textContent = keyword?.name ?? name;
     const description = get("keyword-description");
     description.replaceChildren();
-    addEffect(description, keyword?.description ?? data.keywords[name], original, false);
+    addEffect(description, keyword?.description ?? data.keywords[name], original,
+      [data.keywords[name], dataset.keywords[name]], false);
     get("keyword-dialog").showModal();
   });
   filter();
