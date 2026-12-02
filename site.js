@@ -6,7 +6,10 @@ const search = get("query");
 const current = new URL(location.href);
 const requestedView = current.searchParams.get("view");
 const view = ["artifacts", "skills"].includes(requestedView) ? requestedView : "ascensions";
-const data = window.EE_DATA;
+const dataset = window.EE_DATA;
+const dpEnabled = Boolean(dataset?.dp) && current.searchParams.get("dp") === "1";
+const data = dpEnabled ? { ...dataset, ...dataset.dp } : dataset;
+const dpMode = get("dp-mode");
 const language = get("language");
 const requestedLanguage = current.searchParams.get("lang");
 const chinese = requestedLanguage === "zh" || (requestedLanguage === null && Boolean(data?.keywordsZh));
@@ -267,6 +270,8 @@ function skillDetailsController() {
 }
 
 function initialize() {
+  dpMode.hidden = !dataset?.dp;
+  dpMode.value = dpEnabled ? "1" : "";
   language.value = t("en", "zh");
   if (chinese) {
     document.documentElement.lang = "zh-CN";
@@ -282,7 +287,7 @@ function initialize() {
 
   function pageUrl() {
     const url = new URL(location.href);
-    const params = { lang: language.value, query: search.value.trim(),
+    const params = { lang: language.value, dp: dpMode.value, query: search.value.trim(),
       school: view === "skills" ? school.value : "",
       cluster: view === "ascensions" ? clusterSearch.value.trim() : "" };
     for (const [key, value] of Object.entries(params)) {
@@ -293,12 +298,14 @@ function initialize() {
   }
 
   language.addEventListener("change", () => { location.href = pageUrl().href; });
+  dpMode.addEventListener("change", () => { location.href = pageUrl().href; });
   if (!data) {
     content.append(element("p", t("Double-click scripts/build-site.cmd to generate the local data.",
       "双击 scripts/build-site.cmd 生成本地数据。")));
     return;
   }
-  get("version").textContent = t(`Core Systems ${data.version}`, `核心系统 ${data.version}`);
+  const coreVersion = t(`Core Systems ${data.version}`, `核心系统 ${data.version}`);
+  get("version").textContent = dpEnabled ? `${coreVersion} · DP ${data.dpVersion}` : coreVersion;
   const pages = { ascensions: get("ascensions-link"), artifacts: get("artifacts-link"), skills: get("skills-link") };
   pages[view].setAttribute("aria-current", "page");
   const skillDetails = view === "skills" ? skillDetailsController() : null;

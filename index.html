@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Epic Encounters Ascension, Artifact &amp; Skill Searcher</title>
-  <link rel="stylesheet" href="site.css">
-  <script src="data.js" defer></script>
-  <script src="site.js?v=515131db806b" defer></script>
+  <link rel="stylesheet" href="site.css?v=5feccebe326c">
+  <script src="data.js?v=bd512bcf6efb" defer></script>
+  <script src="site.js?v=05b1fd7e4c1f" defer></script>
 </head>
 <body>
   <header class="toolbar">
@@ -21,6 +21,10 @@
           <a id="artifacts-link" href="?view=artifacts" data-zh="神器">Artifacts</a>
           <a id="skills-link" href="?view=skills" data-zh="技能">Skills</a>
         </nav>
+        <select id="dp-mode" aria-label="Derpy’s EE2 tweaks" data-zh-label="DP 模组" hidden>
+          <option value="" data-zh="DP 关闭">DP off</option>
+          <option value="1" data-zh="DP 开启">DP on</option>
+        </select>
         <select id="language" aria-label="Language" data-zh-label="语言">
           <option value="zh" lang="zh-CN">中文</option>
           <option value="en" lang="en" selected>English</option>
