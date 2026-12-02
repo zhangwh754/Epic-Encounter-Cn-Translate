@@ -7,6 +7,7 @@
   --edge: #3d3b3c;
   --muted: #b8b3ad;
   --gold: #e1bd71;
+  --page-width: 96rem;
 }
 
 * { box-sizing: border-box; }
@@ -21,7 +22,7 @@ button, input { font: inherit; }
   position: sticky;
   z-index: 1;
   top: .5rem;
-  max-width: 76rem;
+  max-width: var(--page-width);
   margin: auto;
   padding: .85rem 1rem;
   background: #1b1b1d;
@@ -48,8 +49,8 @@ input[type="search"] { width: 100%; min-width: 0; min-height: 2.35rem; backgroun
 #compare-control { display: inline-flex; align-items: center; gap: .35rem; cursor: pointer; font-size: .88rem; }
 #compare { margin: 0; accent-color: var(--gold); }
 
-.layout { max-width: 76rem; margin: 1rem auto 0; display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: 1rem; align-items: start; }
-.list-layout { display: block; max-width: 62rem; }
+.layout { max-width: var(--page-width); margin: 1rem auto 0; display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: 1rem; align-items: start; }
+.list-layout { display: block; max-width: 86rem; }
 .skills-layout { display: block; }
 #sidebar { position: sticky; top: 8.65rem; max-height: calc(100vh - 9.55rem); overflow: auto; background: var(--surface); border: 1px solid var(--edge); border-radius: .45rem; padding: .8rem; }
 summary { cursor: pointer; font-weight: 700; }
@@ -100,6 +101,7 @@ summary { cursor: pointer; font-weight: 700; }
 .fallback-icon { border-style: dashed; }
 .skill-name { overflow-wrap: anywhere; font-size: .88rem; line-height: 1.25; }
 #skill-details { position: fixed; z-index: 2; width: min(30rem, calc(100vw - 1rem)); max-height: min(30rem, calc(100vh - 1rem)); overflow: auto; border-color: #88704a; background: #232022; box-shadow: 0 .6rem 1.6rem #000a; }
+#skill-details:has(.effect-comparison) { width: min(48rem, calc(100vw - 1rem)); }
 #skill-details h3 { color: var(--gold); font-size: 1.16rem; overflow-wrap: anywhere; }
 .skill-meta { color: var(--muted); font-size: .88rem; margin-top: .35rem; }
 .skill-stats { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin: .65rem 0; }
@@ -111,6 +113,7 @@ summary { cursor: pointer; font-weight: 700; }
 .skill-id { display: block; margin-top: .5rem; color: var(--muted); overflow-wrap: anywhere; }
 .keyword { display: inline; padding: 0; background: transparent; border: 0; color: #ebc808; text-decoration: underline dotted; text-underline-offset: .18em; cursor: pointer; }
 dialog { width: min(36rem, 92vw); padding: 1.1rem; color: inherit; background: #242426; border: 1px solid #555051; border-radius: .55rem; }
+dialog:has(.effect-comparison) { width: min(52rem, 92vw); }
 dialog::backdrop { background: #000a; }
 dialog h2 { margin-bottom: .75rem; color: var(--gold); }
 dialog form { float: right; margin-left: .6rem; }
