@@ -1,0 +1,436 @@
+"use strict";
+
+const get = (id) => document.getElementById(id);
+const content = get("content");
+const search = get("query");
+const current = new URL(location.href);
+const requestedView = current.searchParams.get("view");
+const view = ["artifacts", "skills"].includes(requestedView) ? requestedView : "ascensions";
+const data = window.EE_DATA;
+const language = get("language");
+const requestedLanguage = current.searchParams.get("lang");
+const chinese = requestedLanguage === "zh" || (requestedLanguage === null && Boolean(data?.keywordsZh));
+const t = (en, zh) => chinese ? zh : en;
+const localize = (record) => chinese && record.zh ? { ...record, ...record.zh } : record;
+const labelsZh = {
+  Force: "力", Entropy: "熵", Form: "形", Inertia: "惯", Life: "命",
+  Warfare: "战场学派", Hydrosophist: "水占学派", Geomancer: "地卜学派", Necromancer: "死灵学派",
+  Scoundrel: "刺杀学派", Huntsman: "神射学派", Pyrokinetic: "烈火学派", Summoning: "召唤学派",
+  Aerotheurge: "大气学派", Polymorph: "变形学派", Source: "秘源", Other: "其他",
+  Cone: "锥形", Jump: "跳跃", MultiStrike: "连击", Projectile: "投射物", ProjectileStrike: "投射打击",
+  Quake: "震荡", Rain: "降雨", Rush: "冲锋", Shout: "呼喊", Storm: "风暴", Summon: "召唤",
+  Target: "目标", Teleportation: "传送", Tornado: "龙卷风", Wall: "墙", Zone: "区域",
+  "EE Core": "EE 核心系统", "EE Origins": "EE 起源",
+};
+const label = (name) => chinese ? labelsZh[name] ?? name : name;
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+const keywordNames = new Map(Object.keys(data?.keywords ?? {}).map((name) => [name.toLowerCase(), name]));
+for (const [alias, name] of [["violent strike", "Violent Strikes"], ["withered", "Wither"]]) {
+  if (data?.keywords[name]) keywordNames.set(alias, name);
+}
+function keywordPattern(words) {
+  return words.sort((a, b) => b.length - a.length)
+    .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+}
+
+const englishPattern = keywordPattern([...keywordNames.keys()]);
+const chineseKeywords = chinese ? Object.entries(data?.keywordsZh ?? {}) : [];
+for (const [id, keyword] of chineseKeywords) keywordNames.set(keyword.name, id);
+const chinesePattern = keywordPattern(chineseKeywords.map(([, keyword]) => keyword.name));
+const patterns = [englishPattern && `\\b(?:${englishPattern})\\b`, chinesePattern].filter(Boolean);
+const keywords = new RegExp(`(${patterns.join("|")})`, "gi");
+const richTags = new Set(["b", "br", "em", "i", "p", "span", "strong", "u"]);
+
+function addRichText(target, html, linkKeywords = true) {
+  const template = document.createElement("template");
+  template.innerHTML = html;
+
+  function append(source, parent) {
+    if (source.nodeType === Node.TEXT_NODE) {
+      const fragments = linkKeywords && keywordNames.size ? source.data.split(keywords) : [source.data];
+      for (const [index, part] of fragments.entries()) {
+        const name = index % 2 && keywordNames.get(part.toLowerCase());
+        if (name) {
+          const button = element("button", part, "keyword");
+          button.type = "button";
+          button.dataset.keyword = name;
+          parent.append(button);
+        } else {
+          parent.append(part);
+        }
+      }
+      return;
+    }
+    const tag = source.localName;
+    if (tag === "font" || richTags.has(tag)) {
+      const node = element(tag === "font" ? "span" : tag);
+      const color = source.getAttribute("color");
+      if (color && /^#?(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(color)) {
+        node.style.color = `#${color.replace(/^#/, "")}`;
+      }
+      parent.append(node);
+      for (const child of source.childNodes) append(child, node);
+    }
+  }
+
+  for (const child of template.content.childNodes) append(child, target);
+  return target;
+}
+
+function createCluster(cluster) {
+  const { name, description, rewards: rewardText, nodes } = localize(cluster);
+  const panel = element("article", "", "cluster");
+  panel.id = cluster.id;
+  const title = element("h3", name);
+  title.append(element("span", t(`Tier ${cluster.tier}`, `第 ${cluster.tier} 阶`), "tier"));
+  const flavor = addRichText(element("p", "", "flavor"), description);
+  const rewards = addRichText(element("p", "", "rewards"), rewardText);
+  panel.append(title, flavor, rewards);
+
+  const table = element("table", "", "node-table");
+  table.setAttribute("aria-label", t(`${name} nodes`, `${name}节点`));
+  const header = table.createTHead().insertRow();
+  for (const heading of [t("Node", "节点"), t("Epic Encounters", "效果")]) {
+    const column = element("th", heading);
+    column.scope = "col";
+    header.append(column);
+  }
+  const entries = [];
+  for (const node of nodes) {
+    const row = table.createTBody().insertRow();
+    const number = element("th", node.id);
+    number.scope = "row";
+    row.append(number);
+    const effects = row.insertCell();
+    if (node.implicit) {
+      const effect = addRichText(element("div", "", "effect implicit"), node.implicit);
+      effects.append(effect);
+      entries.push(effect);
+    }
+    for (const choice of node.choices) {
+      const effect = addRichText(element("div", "", "effect"), choice.description);
+      effects.append(effect);
+      entries.push(effect);
+    }
+  }
+  panel.append(table);
+  return { panel, title: [cluster.name, cluster.zh?.name].join(" "), entries: [flavor, rewards, ...entries] };
+}
+
+function createArtifact(item) {
+  const { name, description: effect } = localize(item);
+  const panel = element("article", "", "artifact");
+  const image = element("img");
+  image.src = `icons/${item.icon}.png`;
+  image.alt = "";
+  image.width = image.height = 64;
+  image.loading = "lazy";
+  const description = addRichText(element("div", "", "artifact-description"), effect);
+  panel.append(element("h2", name), image, description);
+  return { panel, title: [item.name, item.zh?.name].join(" "), entries: [description] };
+}
+
+function createSkill(skill, bindDetails) {
+  const text = localize(skill);
+  const panel = element("button", "", "skill-tile");
+  panel.type = "button";
+  const name = addRichText(element("span", "", "skill-name"), text.name, false);
+  const symbol = element("span", "", skill.icon ? "skill-symbol" : "skill-symbol fallback-icon");
+  symbol.setAttribute("aria-hidden", "true");
+  const icon = skill.icon || data.schoolIcons?.[skill.school];
+  if (icon) {
+    const image = element("img");
+    image.src = `icons/${icon}.png`;
+    image.alt = "";
+    image.width = image.height = 48;
+    image.loading = "lazy";
+    symbol.append(image);
+  } else {
+    symbol.textContent = label(skill.school).slice(0, 1);
+  }
+  panel.append(symbol, name);
+
+  const details = element("div");
+  const title = element("h3", name.textContent);
+  title.id = "skill-detail-title";
+  const subtitle = [skill.school, skill.kind, skill.source].filter(Boolean);
+  const metadata = element("p", subtitle.map(label).join(" · "), "skill-meta");
+  const description = addRichText(element("div", "", "skill-description"), text.description);
+  const statsText = addRichText(element("p", "", "skill-meta"), text.statsText);
+  const stats = element("dl", "", "skill-stats");
+  for (const [heading, value] of [[t("AP", "行动点"), skill.ap], [label("Source"), skill.sp],
+    [t("Cooldown", "冷却"), skill.cooldown], [t("Memory", "记忆"), skill.memory]]) {
+    if (!/^\d+$/.test(value)) continue;
+    const item = element("div");
+    item.append(element("dt", heading), element("dd", value));
+    stats.append(item);
+  }
+  const skillId = element("code", skill.id, "skill-id");
+  details.append(title, metadata, stats, description, statsText, skillId);
+  bindDetails(panel, details);
+  const aliases = [title.textContent, skill.name, skill.zh?.name, skill.id, ...subtitle, ...subtitle.map(label)];
+  return { panel, title: aliases.join(" "), entries: [description, statsText], school: skill.school };
+}
+
+function skillDetailsController() {
+  const details = get("skill-details");
+  let active = null;
+  let pinned = false;
+  let hideTimer;
+
+  function hide() {
+    clearTimeout(hideTimer);
+    active?.setAttribute("aria-expanded", "false");
+    active = null;
+    pinned = false;
+    details.hidden = true;
+  }
+
+  function place() {
+    if (!active) return;
+    const tile = active.getBoundingClientRect();
+    const { width, height } = details.getBoundingClientRect();
+    const viewportWidth = document.documentElement.clientWidth;
+    if (tile.bottom <= 0 || tile.top >= innerHeight) {
+      hide();
+      return;
+    }
+    const top = tile.bottom + 6 + height <= innerHeight - 8 ? tile.bottom + 6 : tile.top - height - 6;
+    details.style.left = `${Math.max(8, Math.min(tile.left, viewportWidth - width - 8))}px`;
+    details.style.top = `${Math.max(8, top)}px`;
+  }
+
+  function show(button, body) {
+    clearTimeout(hideTimer);
+    if (active !== button) {
+      hide();
+      active = button;
+      active.setAttribute("aria-expanded", "true");
+      details.replaceChildren(body);
+      details.hidden = false;
+    }
+    place();
+  }
+
+  function scheduleHide() {
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => {
+      if (!pinned && !active?.matches(":hover, :focus-visible") && !details.matches(":hover, :focus-within")) hide();
+    }, 180);
+  }
+
+  details.addEventListener("pointerenter", () => clearTimeout(hideTimer));
+  details.addEventListener("pointerleave", scheduleHide);
+  details.addEventListener("focusout", scheduleHide);
+  window.addEventListener("resize", place);
+  window.addEventListener("scroll", place, { passive: true });
+  document.addEventListener("pointerdown", (event) => {
+    if (active && !active.contains(event.target) && !details.contains(event.target)) hide();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !active || get("keyword-dialog").open) return;
+    if (details.contains(document.activeElement)) active.focus({ preventScroll: true });
+    hide();
+  });
+
+  function bind(button, body) {
+    button.setAttribute("aria-controls", details.id);
+    button.setAttribute("aria-expanded", "false");
+    button.addEventListener("pointerenter", (event) => {
+      if (event.pointerType !== "touch") show(button, body);
+    });
+    button.addEventListener("pointerleave", scheduleHide);
+    button.addEventListener("focus", () => {
+      if (button.matches(":focus-visible")) show(button, body);
+    });
+    button.addEventListener("blur", scheduleHide);
+    button.addEventListener("click", (event) => {
+      if (active === button && pinned) {
+        hide();
+        return;
+      }
+      show(button, body);
+      pinned = active === button;
+      if (pinned && event.detail === 0) details.focus({ preventScroll: true });
+    });
+  }
+
+  return { bind, hide };
+}
+
+function initialize() {
+  language.value = t("en", "zh");
+  if (chinese) {
+    document.documentElement.lang = "zh-CN";
+    document.title = "Epic Encounters 飞升、神器与技能查询";
+    for (const node of document.querySelectorAll("[data-zh]")) node.textContent = node.dataset.zh;
+    for (const node of document.querySelectorAll("[data-zh-label]")) node.setAttribute("aria-label", node.dataset.zhLabel);
+    for (const node of document.querySelectorAll("[data-zh-placeholder]")) node.placeholder = node.dataset.zhPlaceholder;
+  }
+  const school = get("school");
+  const clusterSearch = get("cluster-query");
+  search.value = current.searchParams.get("query") ?? "";
+  clusterSearch.value = current.searchParams.get("cluster") ?? "";
+
+  function pageUrl() {
+    const url = new URL(location.href);
+    const params = { lang: language.value, query: search.value.trim(),
+      school: view === "skills" ? school.value : "",
+      cluster: view === "ascensions" ? clusterSearch.value.trim() : "" };
+    for (const [key, value] of Object.entries(params)) {
+      if (value) url.searchParams.set(key, value);
+      else url.searchParams.delete(key);
+    }
+    return url;
+  }
+
+  language.addEventListener("change", () => { location.href = pageUrl().href; });
+  if (!data) {
+    content.append(element("p", t("Double-click scripts/build-site.cmd to generate the local data.",
+      "双击 scripts/build-site.cmd 生成本地数据。")));
+    return;
+  }
+  get("version").textContent = t(`Core Systems ${data.version}`, `核心系统 ${data.version}`);
+  const pages = { ascensions: get("ascensions-link"), artifacts: get("artifacts-link"), skills: get("skills-link") };
+  pages[view].setAttribute("aria-current", "page");
+  const skillDetails = view === "skills" ? skillDetailsController() : null;
+  get("search-form").addEventListener("submit", (event) => event.preventDefault());
+
+  const records = [];
+  const sections = new Map();
+  const skillSections = new Map();
+  const shortcuts = [];
+  if (view !== "ascensions") {
+    const isSkills = view === "skills";
+    get("layout").classList.add(isSkills ? "skills-layout" : "list-layout");
+    const items = isSkills ? data.skills ?? [] : data.artifacts;
+    if (isSkills) {
+      get("skill-filters").hidden = false;
+      get("skill-credit").hidden = false;
+      const schoolOrder = ["Warfare", "Hydrosophist", "Geomancer", "Necromancer", "Scoundrel", "Huntsman",
+        "Pyrokinetic", "Summoning", "Aerotheurge", "Polymorph", "Source", "Other"];
+      const available = new Set(items.map((skill) => skill.school));
+      for (const name of new Set([...schoolOrder, ...available])) {
+        if (!available.has(name)) continue;
+        school.append(new Option(label(name), name));
+        const section = element("section", "", "skill-school");
+        const grid = element("div", "", "skill-grid");
+        section.append(element("h2", label(name)), grid);
+        content.append(section);
+        skillSections.set(name, { section, grid });
+      }
+      const selectedSchool = current.searchParams.get("school");
+      if (available.has(selectedSchool)) school.value = selectedSchool;
+    }
+    for (const item of items) {
+      const record = isSkills ? createSkill(item, skillDetails.bind) : createArtifact(item);
+      records.push(record);
+      const container = isSkills ? skillSections.get(item.school).grid : content;
+      container.append(record.panel);
+    }
+  } else {
+    get("sidebar").hidden = false;
+    for (const cluster of data.ascensions) {
+      if (!sections.has(cluster.aspect)) {
+        const section = element("section", "", `aspect ${cluster.aspect.toLowerCase()}`);
+        section.append(element("h2", label(cluster.aspect)));
+        content.append(section);
+        const index = element("div", "", `cluster-index ${cluster.aspect.toLowerCase()}`);
+        index.append(element("h3", label(cluster.aspect)));
+        get("clusters").append(index);
+        sections.set(cluster.aspect, { section, index });
+      }
+      const { section, index } = sections.get(cluster.aspect);
+      const record = createCluster(cluster);
+      records.push(record);
+      section.append(record.panel);
+      const link = element("a", localize(cluster).name);
+      link.href = `#${cluster.id}`;
+      index.append(link);
+      shortcuts.push({ link, text: record.title.toLowerCase() });
+    }
+  }
+
+  for (const record of records) {
+    record.title = record.title.toLowerCase();
+    record.entries = record.entries.map((entry) => ({ entry, text: entry.textContent.toLowerCase() }));
+  }
+
+  function filter() {
+    skillDetails?.hide();
+    const query = search.value.trim().toLowerCase();
+    let count = 0;
+    for (const { panel, title, entries, school: skillSchool } of records) {
+      const titleMatch = title.includes(query);
+      const matches = (!school.value || school.value === skillSchool) &&
+        (titleMatch || entries.some(({ text }) => text.includes(query)));
+      panel.hidden = !matches;
+      if (matches) count++;
+      for (const { entry, text } of entries) {
+        entry.classList.toggle("unmatched", matches && !titleMatch && !text.includes(query));
+      }
+    }
+    for (const { section } of sections.values()) section.hidden = !section.querySelector(".cluster:not([hidden])");
+    for (const { section, grid } of skillSections.values()) section.hidden = !grid.querySelector(".skill-tile:not([hidden])");
+    get("empty").hidden = count > 0;
+    const noun = { ascensions: t("cluster", "个星簇"), artifacts: t("artifact", "件神器"), skills: t("skill", "个技能") }[view];
+    get("results").textContent = `${count} ${noun}${chinese || count === 1 ? "" : "s"}`;
+    updateLinks();
+  }
+
+  function updateLinks() {
+    const url = pageUrl();
+    // Browsers restrict rewriting the query string of file:// pages.
+    if (location.protocol !== "file:" && url.href !== location.href) history.replaceState(null, "", url.href);
+    url.hash = "";
+    for (const [name, link] of Object.entries(pages)) {
+      const destination = new URL(url);
+      if (name === "ascensions") destination.searchParams.delete("view");
+      else destination.searchParams.set("view", name);
+      if (name !== "skills") destination.searchParams.delete("school");
+      if (name !== "ascensions") destination.searchParams.delete("cluster");
+      link.href = destination.href;
+    }
+  }
+
+  function filterClusters() {
+    const query = clusterSearch.value.trim().toLowerCase();
+    for (const { link, text } of shortcuts) link.hidden = !text.includes(query);
+    for (const { index } of sections.values()) index.hidden = !index.querySelector("a:not([hidden])");
+    updateLinks();
+  }
+
+  search.addEventListener("input", filter);
+  school.addEventListener("change", filter);
+  clusterSearch.addEventListener("input", filterClusters);
+  get("clusters").addEventListener("click", (event) => {
+    const link = event.target.closest("a");
+    if (link && get(link.hash.slice(1)).hidden) {
+      search.value = "";
+      filter();
+    }
+  });
+  content.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-keyword]");
+    if (!button) return;
+    const name = button.dataset.keyword;
+    const keyword = chinese ? data.keywordsZh?.[name] : null;
+    get("keyword-name").textContent = keyword?.name ?? name;
+    const description = get("keyword-description");
+    description.replaceChildren();
+    addRichText(description, keyword?.description ?? data.keywords[name], false);
+    get("keyword-dialog").showModal();
+  });
+  filter();
+  if (clusterSearch.value) filterClusters();
+  if (current.hash) get(current.hash.slice(1))?.scrollIntoView();
+}
+
+initialize();
