@@ -45,6 +45,8 @@ input[type="search"] { width: 100%; min-width: 0; min-height: 2.35rem; backgroun
 .school-select::after { content: ""; position: absolute; right: .65rem; top: calc(50% - .28rem); width: .38rem; height: .38rem; border: solid var(--muted); border-width: 0 1px 1px 0; transform: rotate(45deg); pointer-events: none; }
 #language, #dp-mode, #school { padding: .38rem .55rem; border: 1px solid #504d49; border-radius: .32rem; color: inherit; background: #101011; font: inherit; }
 #school { appearance: none; padding-right: 1.75rem; }
+#compare-control { display: inline-flex; align-items: center; gap: .35rem; cursor: pointer; font-size: .88rem; }
+#compare { margin: 0; accent-color: var(--gold); }
 
 .layout { max-width: 76rem; margin: 1rem auto 0; display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: 1rem; align-items: start; }
 .list-layout { display: block; max-width: 62rem; }
@@ -79,6 +81,11 @@ summary { cursor: pointer; font-weight: 700; }
 .effect + .effect { border-top: 1px solid #373538; }
 .implicit { background: #292729; }
 .unmatched { opacity: .62; }
+.effect-comparison { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: .45rem; align-items: start; }
+.comparison-side { padding: .4rem .55rem; border: 1px solid var(--edge); border-radius: .3rem; overflow-wrap: anywhere; }
+.comparison-label { display: block; margin-bottom: .22rem; color: var(--muted); font-size: .8rem; font-weight: 700; }
+.comparison-side:last-child .comparison-label, .comparison-arrow { color: var(--gold); }
+.comparison-arrow { align-self: center; justify-self: center; }
 
 .artifact { display: grid; grid-template-columns: 4rem 1fr; gap: .5rem 1rem; align-items: start; }
 .artifact h2 { grid-column: 1 / -1; color: var(--gold); font-size: 1.17rem; }
@@ -120,4 +127,6 @@ footer { margin: 1.5rem auto .75rem; text-align: center; color: var(--muted); fo
   .cluster { scroll-margin-top: 11rem; }
   .cluster, .artifact, .skill-school { padding: .7rem; }
   .node-table th:first-child { width: 3.3rem; }
+  .effect-comparison { grid-template-columns: minmax(0, 1fr); }
+  .comparison-arrow { transform: rotate(90deg); }
 }

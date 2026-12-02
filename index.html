@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Epic Encounters Ascension, Artifact &amp; Skill Searcher</title>
-  <link rel="stylesheet" href="site.css?v=5feccebe326c">
+  <link rel="stylesheet" href="site.css?v=2ce208040adb">
   <script src="data.js?v=bd512bcf6efb" defer></script>
-  <script src="site.js?v=05b1fd7e4c1f" defer></script>
+  <script src="site.js?v=f97e8d7d02c6" defer></script>
 </head>
 <body>
   <header class="toolbar">
@@ -25,6 +25,10 @@
           <option value="" data-zh="DP 关闭">DP off</option>
           <option value="1" data-zh="DP 开启">DP on</option>
         </select>
+        <label id="compare-control" hidden>
+          <input type="checkbox" id="compare">
+          <span data-zh="对照原 EE">Compare with base EE</span>
+        </label>
         <select id="language" aria-label="Language" data-zh-label="语言">
           <option value="zh" lang="zh-CN">中文</option>
           <option value="en" lang="en" selected>English</option>

@@ -8,8 +8,10 @@ const requestedView = current.searchParams.get("view");
 const view = ["artifacts", "skills"].includes(requestedView) ? requestedView : "ascensions";
 const dataset = window.EE_DATA;
 const dpEnabled = Boolean(dataset?.dp) && current.searchParams.get("dp") === "1";
+const comparing = dpEnabled && current.searchParams.get("compare") === "1";
 const data = dpEnabled ? { ...dataset, ...dataset.dp } : dataset;
 const dpMode = get("dp-mode");
+const compareToggle = get("compare");
 const language = get("language");
 const requestedLanguage = current.searchParams.get("lang");
 const chinese = requestedLanguage === "zh" || (requestedLanguage === null && Boolean(data?.keywordsZh));
@@ -87,14 +89,37 @@ function addRichText(target, html, linkKeywords = true) {
   return target;
 }
 
-function createCluster(cluster) {
+function addEffect(target, value, original, linkKeywords = true) {
+  if (!comparing || value === original) return addRichText(target, value ?? "", linkKeywords);
+
+  const before = addRichText(element("div", "", "comparison-side"), original ?? "", linkKeywords);
+  const after = addRichText(element("div", "", "comparison-side"), value ?? "", linkKeywords);
+  const text = (node) => node.textContent.replace(/\s+/g, " ").trim();
+  if (text(before) === text(after)) {
+    target.append(...after.childNodes);
+    return target;
+  }
+  const empty = t("No effect", "无此效果");
+  if (!text(before)) before.textContent = empty;
+  if (!text(after)) after.textContent = empty;
+  before.prepend(element("span", t("Base EE", "原 EE"), "comparison-label"));
+  after.prepend(element("span", "DP", "comparison-label"));
+  const arrow = element("span", "→", "comparison-arrow");
+  arrow.setAttribute("aria-hidden", "true");
+  target.classList.add("effect-comparison");
+  target.append(before, arrow, after);
+  return target;
+}
+
+function createCluster(cluster, original) {
   const { name, description, rewards: rewardText, nodes } = localize(cluster);
+  const base = original && localize(original);
   const panel = element("article", "", "cluster");
   panel.id = cluster.id;
   const title = element("h3", name);
   title.append(element("span", t(`Tier ${cluster.tier}`, `第 ${cluster.tier} 阶`), "tier"));
   const flavor = addRichText(element("p", "", "flavor"), description);
-  const rewards = addRichText(element("p", "", "rewards"), rewardText);
+  const rewards = addEffect(element("div", "", "rewards"), rewardText, base?.rewards);
   panel.append(title, flavor, rewards);
 
   const table = element("table", "", "node-table");
@@ -107,19 +132,22 @@ function createCluster(cluster) {
   }
   const entries = [];
   const body = table.createTBody();
+  const originalNodes = new Map(base?.nodes.map((node) => [node.id, node]));
   for (const node of nodes) {
+    const originalNode = originalNodes.get(node.id);
     const row = body.insertRow();
     const number = element("th", node.id);
     number.scope = "row";
     row.append(number);
     const effects = row.insertCell();
-    if (node.implicit) {
-      const effect = addRichText(element("div", "", "effect implicit"), node.implicit);
+    if (node.implicit || originalNode?.implicit) {
+      const effect = addEffect(element("div", "", "effect implicit"), node.implicit, originalNode?.implicit);
       effects.append(effect);
       entries.push(effect);
     }
+    const originalChoices = new Map(originalNode?.choices.map((choice) => [choice.id, choice.description]));
     for (const choice of node.choices) {
-      const effect = addRichText(element("div", "", "effect"), choice.description);
+      const effect = addEffect(element("div", "", "effect"), choice.description, originalChoices.get(choice.id));
       effects.append(effect);
       entries.push(effect);
     }
@@ -128,7 +156,7 @@ function createCluster(cluster) {
   return { panel, table, title: [cluster.name, cluster.zh?.name].join(" "), entries: [flavor, rewards, ...entries] };
 }
 
-function createArtifact(item) {
+function createArtifact(item, original) {
   const { name, description: effect } = localize(item);
   const panel = element("article", "", "artifact");
   const image = element("img");
@@ -136,13 +164,15 @@ function createArtifact(item) {
   image.alt = "";
   image.width = image.height = 64;
   image.loading = "lazy";
-  const description = addRichText(element("div", "", "artifact-description"), effect);
+  const description = addEffect(element("div", "", "artifact-description"), effect,
+    original && localize(original).description);
   panel.append(element("h2", name), image, description);
   return { panel, title: [item.name, item.zh?.name].join(" "), entries: [description] };
 }
 
-function createSkill(skill, bindDetails) {
+function createSkill(skill, bindDetails, original) {
   const text = localize(skill);
+  const base = original && localize(original);
   const panel = element("button", "", "skill-tile");
   panel.type = "button";
   const name = addRichText(element("span", "", "skill-name"), text.name, false);
@@ -166,14 +196,19 @@ function createSkill(skill, bindDetails) {
   title.id = "skill-detail-title";
   const subtitle = [skill.school, skill.kind, skill.source].filter(Boolean);
   const metadata = element("p", subtitle.map(label).join(" · "), "skill-meta");
-  const description = addRichText(element("div", "", "skill-description"), text.description);
-  const statsText = addRichText(element("p", "", "skill-meta"), text.statsText);
+  const description = addEffect(element("div", "", "skill-description"), text.description, base?.description);
+  const statsText = addEffect(element("div", "", "skill-meta"), text.statsText, base?.statsText);
   const stats = element("dl", "", "skill-stats");
-  for (const [heading, value] of [[t("AP", "行动点"), skill.ap], [label("Source"), skill.sp],
-    [t("Cooldown", "冷却"), skill.cooldown], [t("Memory", "记忆"), skill.memory]]) {
+  for (const [heading, field] of [[t("AP", "行动点"), "ap"], [label("Source"), "sp"],
+    [t("Cooldown", "冷却"), "cooldown"], [t("Memory", "记忆"), "memory"]]) {
+    const value = skill[field];
     if (!/^\d+$/.test(value)) continue;
+    const previous = original?.[field];
+    const changed = /^\d+$/.test(previous) && previous !== value;
+    const amount = element("dd", changed ? `${previous} → ${value}` : value);
+    if (changed) amount.setAttribute("aria-label", t(`Base EE ${previous}, DP ${value}`, `原 EE ${previous}，DP ${value}`));
     const item = element("div");
-    item.append(element("dt", heading), element("dd", value));
+    item.append(element("dt", heading), amount);
     stats.append(item);
   }
   const skillId = element("code", skill.id, "skill-id");
@@ -272,6 +307,8 @@ function skillDetailsController() {
 function initialize() {
   dpMode.hidden = !dataset?.dp;
   dpMode.value = dpEnabled ? "1" : "";
+  get("compare-control").hidden = !dpEnabled;
+  compareToggle.checked = comparing;
   language.value = t("en", "zh");
   if (chinese) {
     document.documentElement.lang = "zh-CN";
@@ -287,7 +324,8 @@ function initialize() {
 
   function pageUrl() {
     const url = new URL(location.href);
-    const params = { lang: language.value, dp: dpMode.value, query: search.value.trim(),
+    const params = { lang: language.value, dp: dpMode.value, compare: dpMode.value && compareToggle.checked ? "1" : "",
+      query: search.value.trim(),
       school: view === "skills" ? school.value : "",
       cluster: view === "ascensions" ? clusterSearch.value.trim() : "" };
     for (const [key, value] of Object.entries(params)) {
@@ -299,6 +337,7 @@ function initialize() {
 
   language.addEventListener("change", () => { location.href = pageUrl().href; });
   dpMode.addEventListener("change", () => { location.href = pageUrl().href; });
+  compareToggle.addEventListener("change", () => { location.href = pageUrl().href; });
   if (!data) {
     content.append(element("p", t("Double-click scripts/build-site.cmd to generate the local data.",
       "双击 scripts/build-site.cmd 生成本地数据。")));
@@ -315,6 +354,7 @@ function initialize() {
   const sections = new Map();
   const skillSections = new Map();
   const shortcuts = [];
+  const originals = new Map(comparing ? (dataset[view] ?? []).map((record) => [record.id, record]) : []);
   if (view !== "ascensions") {
     const isSkills = view === "skills";
     get("layout").classList.add(isSkills ? "skills-layout" : "list-layout");
@@ -338,7 +378,8 @@ function initialize() {
       if (available.has(selectedSchool)) school.value = selectedSchool;
     }
     for (const item of items) {
-      const record = isSkills ? createSkill(item, skillDetails.bind) : createArtifact(item);
+      const original = originals.get(item.id);
+      const record = isSkills ? createSkill(item, skillDetails.bind, original) : createArtifact(item, original);
       records.push(record);
       const container = isSkills ? skillSections.get(item.school).grid : content;
       container.append(record.panel);
@@ -356,7 +397,7 @@ function initialize() {
         sections.set(cluster.aspect, { section, index });
       }
       const { section, index } = sections.get(cluster.aspect);
-      const record = createCluster(cluster);
+      const record = createCluster(cluster, originals.get(cluster.id));
       records.push(record);
       section.append(record.panel);
       const link = element("a", localize(cluster).name);
@@ -439,10 +480,11 @@ function initialize() {
     if (!button) return;
     const name = button.dataset.keyword;
     const keyword = chinese ? data.keywordsZh?.[name] : null;
+    const original = comparing ? (chinese ? dataset.keywordsZh?.[name]?.description : null) ?? dataset.keywords[name] : null;
     get("keyword-name").textContent = keyword?.name ?? name;
     const description = get("keyword-description");
     description.replaceChildren();
-    addRichText(description, keyword?.description ?? data.keywords[name], false);
+    addEffect(description, keyword?.description ?? data.keywords[name], original, false);
     get("keyword-dialog").showModal();
   });
   filter();
