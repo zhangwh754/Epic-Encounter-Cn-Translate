@@ -390,7 +390,7 @@ function initialize() {
     for (const { section } of sections.values()) section.hidden = !section.querySelector(".cluster:not([hidden])");
     for (const { section, grid } of skillSections.values()) section.hidden = !grid.querySelector(".skill-tile:not([hidden])");
     get("empty").hidden = count > 0;
-    const noun = { ascensions: t("cluster", "个星簇"), artifacts: t("artifact", "件神器"), skills: t("skill", "个技能") }[view];
+    const noun = { ascensions: t("cluster", "个星座"), artifacts: t("artifact", "件神器"), skills: t("skill", "个技能") }[view];
     get("results").textContent = `${count} ${noun}${chinese || count === 1 ? "" : "s"}`;
     updateLinks();
   }
