@@ -103,8 +103,9 @@ function createCluster(cluster) {
     header.append(column);
   }
   const entries = [];
+  const body = table.createTBody();
   for (const node of nodes) {
-    const row = table.createTBody().insertRow();
+    const row = body.insertRow();
     const number = element("th", node.id);
     number.scope = "row";
     row.append(number);
@@ -121,7 +122,7 @@ function createCluster(cluster) {
     }
   }
   panel.append(table);
-  return { panel, title: [cluster.name, cluster.zh?.name].join(" "), entries: [flavor, rewards, ...entries] };
+  return { panel, table, title: [cluster.name, cluster.zh?.name].join(" "), entries: [flavor, rewards, ...entries] };
 }
 
 function createArtifact(item) {
@@ -360,21 +361,30 @@ function initialize() {
 
   for (const record of records) {
     record.title = record.title.toLowerCase();
-    record.entries = record.entries.map((entry) => ({ entry, text: entry.textContent.toLowerCase() }));
+    record.entries = record.entries.map((entry) => ({
+      entry, text: entry.textContent.toLowerCase(), row: record.table && entry.closest("tr"),
+    }));
   }
 
   function filter() {
     skillDetails?.hide();
     const query = search.value.trim().toLowerCase();
     let count = 0;
-    for (const { panel, title, entries, school: skillSchool } of records) {
+    for (const { panel, table, title, entries, school: skillSchool } of records) {
       const titleMatch = title.includes(query);
       const matches = (!school.value || school.value === skillSchool) &&
         (titleMatch || entries.some(({ text }) => text.includes(query)));
       panel.hidden = !matches;
       if (matches) count++;
-      for (const { entry, text } of entries) {
-        entry.classList.toggle("unmatched", matches && !titleMatch && !text.includes(query));
+      const matchedRows = table && new Set();
+      for (const { entry, text, row } of entries) {
+        const entryMatch = text.includes(query);
+        if (row && entryMatch) matchedRows.add(row);
+        entry.classList.toggle("unmatched", matches && !titleMatch && !entryMatch);
+      }
+      if (table) {
+        for (const row of table.tBodies[0].rows) row.hidden = Boolean(query) && !matchedRows.has(row);
+        table.hidden = Boolean(query) && matchedRows.size === 0;
       }
     }
     for (const { section } of sections.values()) section.hidden = !section.querySelector(".cluster:not([hidden])");
