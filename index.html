@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Epic Encounters Ascension, Artifact &amp; Skill Searcher</title>
-  <link rel="stylesheet" href="site.css?v=646db60864ef">
-  <script src="data.js?v=05d938d68e82" defer></script>
-  <script src="site.js?v=8f62b03abead" defer></script>
+  <link rel="stylesheet" href="site.css?v=5637911c5f79">
+  <script src="data.js?v=12bf76fbb8e5" defer></script>
+  <script src="site.js?v=b00ae9bd88c0" defer></script>
 </head>
 <body>
   <header class="toolbar">
@@ -21,9 +21,10 @@
           <a id="artifacts-link" href="?view=artifacts" data-zh="神器">Artifacts</a>
           <a id="skills-link" href="?view=skills" data-zh="技能">Skills</a>
         </nav>
-        <select id="dp-mode" aria-label="Derpy’s EE2 tweaks" data-zh-label="DP 模组" hidden>
-          <option value="" data-zh="DP 关闭">DP off</option>
-          <option value="1" data-zh="DP 开启">DP on</option>
+        <select id="ruleset" aria-label="Mod combination" data-zh-label="模组组合" hidden>
+          <option value="ee" data-zh="仅 EE">EE only</option>
+          <option value="epip">EE + Epip</option>
+          <option value="dp">EE + Epip + Derpy</option>
         </select>
         <label id="compare-control" hidden>
           <input type="checkbox" id="compare">

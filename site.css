@@ -44,7 +44,7 @@ input[type="search"] { width: 100%; min-width: 0; min-height: 2.35rem; backgroun
 #skill-filters span { color: var(--muted); font-size: .88rem; }
 .school-select { position: relative; }
 .school-select::after { content: ""; position: absolute; right: .65rem; top: calc(50% - .28rem); width: .38rem; height: .38rem; border: solid var(--muted); border-width: 0 1px 1px 0; transform: rotate(45deg); pointer-events: none; }
-#language, #dp-mode, #school { padding: .38rem .55rem; border: 1px solid #504d49; border-radius: .32rem; color: inherit; background: #101011; font: inherit; }
+#language, #ruleset, #school { padding: .38rem .55rem; border: 1px solid #504d49; border-radius: .32rem; color: inherit; background: #101011; font: inherit; }
 #school { appearance: none; padding-right: 1.75rem; }
 #compare-control { display: inline-flex; align-items: center; gap: .35rem; cursor: pointer; font-size: .88rem; }
 #compare { margin: 0; accent-color: var(--gold); }
@@ -92,6 +92,7 @@ summary { cursor: pointer; font-weight: 700; }
 .artifact h2 { grid-column: 1 / -1; color: var(--gold); font-size: 1.17rem; }
 .artifact img { object-fit: contain; }
 .artifact-description { line-height: 1.55; }
+.artifact-description:nth-child(2) { grid-column: 1 / -1; }
 .skill-school > h2 { margin-bottom: .75rem; color: var(--gold); font-size: 1.13rem; }
 .skill-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.6rem, 1fr)); gap: .5rem; }
 .skill-tile { display: grid; justify-items: center; align-content: start; gap: .38rem; padding: .55rem .35rem; border: 1px solid #3b393c; border-radius: .38rem; background: #222224; color: inherit; cursor: pointer; }

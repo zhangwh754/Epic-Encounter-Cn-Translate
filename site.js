@@ -7,10 +7,14 @@ const current = new URL(location.href);
 const requestedView = current.searchParams.get("view");
 const view = ["artifacts", "skills"].includes(requestedView) ? requestedView : "ascensions";
 const dataset = window.EE_DATA;
-const dpEnabled = Boolean(dataset?.dp) && current.searchParams.get("dp") === "1";
-const comparing = dpEnabled && current.searchParams.get("compare") === "1";
-const data = dpEnabled ? { ...dataset, ...dataset.dp } : dataset;
-const dpMode = get("dp-mode");
+const requestedMode = current.searchParams.get("mode") ?? (current.searchParams.get("dp") === "1" ? "dp" : "ee");
+const availableModes = new Set(["ee"]);
+if (dataset?.epip) availableModes.add("epip");
+if (dataset?.epip && dataset.dp) availableModes.add("dp");
+const mode = availableModes.has(requestedMode) ? requestedMode : "ee";
+const comparing = mode === "dp" && current.searchParams.get("compare") === "1";
+const data = mode === "ee" ? dataset : { ...dataset, ...dataset[mode] };
+const ruleset = get("ruleset");
 const compareToggle = get("compare");
 const language = get("language");
 const requestedLanguage = current.searchParams.get("lang");
@@ -178,14 +182,18 @@ function createCluster(cluster, original) {
 function createArtifact(item, original) {
   const { name, description: effect } = localize(item);
   const panel = element("article", "", "artifact");
-  const image = element("img");
-  image.src = `icons/${item.icon}.png`;
-  image.alt = "";
-  image.width = image.height = 64;
-  image.loading = "lazy";
+  panel.append(element("h2", name));
+  if (item.icon) {
+    const image = element("img");
+    image.src = `icons/${item.icon}.png`;
+    image.alt = "";
+    image.width = image.height = 64;
+    image.loading = "lazy";
+    panel.append(image);
+  }
   const description = addEffect(element("div", "", "artifact-description"), effect,
     original && localize(original).description, [item.description, original?.description]);
-  panel.append(element("h2", name), image, description);
+  panel.append(description);
   return { panel, title: [item.name, item.zh?.name].join(" "), entries: [description] };
 }
 
@@ -326,9 +334,10 @@ function skillDetailsController() {
 }
 
 function initialize() {
-  dpMode.hidden = !dataset?.dp;
-  dpMode.value = dpEnabled ? "1" : "";
-  get("compare-control").hidden = !dpEnabled;
+  ruleset.hidden = availableModes.size === 1;
+  for (const option of ruleset.options) option.hidden = option.disabled = !availableModes.has(option.value);
+  ruleset.value = mode;
+  get("compare-control").hidden = mode !== "dp";
   compareToggle.checked = comparing;
   language.value = t("en", "zh");
   if (chinese) {
@@ -345,7 +354,9 @@ function initialize() {
 
   function pageUrl() {
     const url = new URL(location.href);
-    const params = { lang: language.value, dp: dpMode.value, compare: dpMode.value && compareToggle.checked ? "1" : "",
+    url.searchParams.delete("dp");
+    const params = { lang: language.value, mode: ruleset.value === "ee" ? "" : ruleset.value,
+      compare: ruleset.value === "dp" && compareToggle.checked ? "1" : "",
       query: search.value.trim(),
       school: view === "skills" ? school.value : "",
       cluster: view === "ascensions" ? clusterSearch.value.trim() : "" };
@@ -357,7 +368,7 @@ function initialize() {
   }
 
   language.addEventListener("change", () => { location.href = pageUrl().href; });
-  dpMode.addEventListener("change", () => { location.href = pageUrl().href; });
+  ruleset.addEventListener("change", () => { location.href = pageUrl().href; });
   compareToggle.addEventListener("change", () => { location.href = pageUrl().href; });
   if (!data) {
     content.append(element("p", t("Double-click scripts/build-site.cmd to generate the local data.",
@@ -365,7 +376,10 @@ function initialize() {
     return;
   }
   const coreVersion = t(`Core Systems ${data.version}`, `核心系统 ${data.version}`);
-  get("version").textContent = dpEnabled ? `${coreVersion} · DP ${data.dpVersion}` : coreVersion;
+  const versions = [coreVersion];
+  if (mode !== "ee") versions.push(`Epip ${dataset.epip.epipVersion}`);
+  if (mode === "dp") versions.push(`DP ${data.dpVersion}`);
+  get("version").textContent = versions.join(" · ");
   const pages = { ascensions: get("ascensions-link"), artifacts: get("artifacts-link"), skills: get("skills-link") };
   pages[view].setAttribute("aria-current", "page");
   const skillDetails = view === "skills" ? skillDetailsController() : null;
