@@ -22,7 +22,7 @@ const chinese = requestedLanguage === "zh" || (requestedLanguage === null && Boo
 const t = (en, zh) => chinese ? zh : en;
 const localize = (record) => chinese && record.zh ? { ...record, ...record.zh } : record;
 const labelsZh = {
-  Force: "力", Entropy: "熵", Form: "形", Inertia: "惯", Life: "命",
+  Force: "力", Entropy: "熵", Form: "形", Inertia: "惯", Life: "命", Crossroads: "核心",
   Warfare: "战场学派", Hydrosophist: "水占学派", Geomancer: "地卜学派", Necromancer: "死灵学派",
   Scoundrel: "刺杀学派", Huntsman: "神射学派", Pyrokinetic: "烈火学派", Summoning: "召唤学派",
   Aerotheurge: "大气学派", Polymorph: "变形学派", Source: "秘源", Other: "其他",
@@ -125,13 +125,37 @@ function addEffect(target, value, original, source, linkKeywords = true) {
   return target;
 }
 
+function crossroadsReference(derpy = false) {
+  const core = window.EE_PATH_DATA?.find(group => group.id === "Crossroads");
+  if (!core) return null;
+  const types = ["Force", "Entropy", "Form", "Inertia", "Life"];
+  const reward = (amounts, zh) => amounts.flatMap((amount, index) => {
+    const type = types[index];
+    return amount ? [`${zh ? labelsZh[type] : type} +${amount}`] : [];
+  }).join(zh ? "、" : ", ");
+  const rewards = new Map(core.rewards);
+  const copy = zh => {
+    const effect = derpy
+      ? zh ? "六项基础属性各 +1，秘源再生的最大持续时间 +1 回合。消耗秘源注能时返还 1 行动点。"
+        : "+1 to all six base attributes, +1 turn to maximum Source Generation duration, and regain 1 AP when spending Source Infusion."
+      : zh ? "解锁原养化。" : "Unlocks Prototrophize.";
+    return {
+      name: zh ? core.zh : core.name,
+      description: zh ? "五个基础具象节点可独立分配。" : "The five base embodiment nodes can be allocated independently.",
+      rewards: `${zh ? "完成奖励：" : "Completion: "}${reward(core.completion, zh)}${zh ? "。" : ". "}${effect}`,
+      nodes: core.nodes.map((node, i) => ({ id: String(i + 1), implicit: reward(rewards.get(node.id), zh), choices: [] })),
+    };
+  };
+  return { id: core.id, aspect: core.id, ...copy(false), zh: copy(true) };
+}
+
 function createCluster(cluster, original) {
   const { name, description, rewards: rewardText, nodes } = localize(cluster);
   const base = original && localize(original);
   const panel = element("article", "", "cluster");
   panel.id = cluster.id;
   const title = element("h3", name);
-  title.append(element("span", t(`Tier ${cluster.tier}`, `第 ${cluster.tier} 阶`), "tier"));
+  if (cluster.tier) title.append(element("span", t(`Tier ${cluster.tier}`, `第 ${cluster.tier} 阶`), "tier"));
   const flavor = addRichText(element("p", "", "flavor"), description);
   const rewards = addEffect(element("div", "", "rewards"), rewardText, base?.rewards,
     [cluster.rewards, original?.rewards]);
@@ -367,6 +391,12 @@ function initialize() {
     return url;
   }
 
+  const planner = new URL("ascension-path.html", location.href);
+  planner.searchParams.set("lang", language.value);
+  if (mode !== "ee") planner.searchParams.set("mode", mode);
+  if (comparing) planner.searchParams.set("compare", "1");
+  get("planner-link").href = planner.href;
+
   language.addEventListener("change", () => { location.href = pageUrl().href; });
   ruleset.addEventListener("change", () => { location.href = pageUrl().href; });
   compareToggle.addEventListener("change", () => { location.href = pageUrl().href; });
@@ -421,7 +451,9 @@ function initialize() {
     }
   } else {
     get("sidebar").hidden = false;
-    for (const cluster of data.ascensions) {
+    const core = crossroadsReference(mode === "dp");
+    if (core && comparing) originals.set(core.id, crossroadsReference());
+    for (const cluster of core ? [core, ...data.ascensions] : data.ascensions) {
       if (!sections.has(cluster.aspect)) {
         const section = element("section", "", `aspect ${cluster.aspect.toLowerCase()}`);
         section.append(element("h2", label(cluster.aspect)));

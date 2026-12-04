@@ -33,7 +33,7 @@ button, input { font: inherit; }
 .masthead h1 { font-size: 1.45rem; line-height: 1.2; }
 .masthead p { margin-top: .22rem; font-size: .82rem; color: var(--muted); }
 .masthead-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .8rem; }
-.masthead nav { display: flex; gap: .3rem; }
+.masthead nav { display: flex; flex-wrap: wrap; gap: .3rem; }
 .masthead a { border-radius: .3rem; padding: .48rem .7rem; text-decoration: none; color: var(--muted); }
 .masthead a[aria-current] { background: #3c3325; color: #f5d78f; }
 .masthead a:hover { color: #fff4d8; }
@@ -64,6 +64,7 @@ summary { cursor: pointer; font-weight: 700; }
 .form    { --accent: #4ae88c; --tone: #12261c; }
 .inertia { --accent: #73b3f2; --tone: #13252e; }
 .life    { --accent: #c1a757; --tone: #292418; }
+.crossroads { --accent: var(--gold); --tone: #292418; }
 .aspect, .artifact, .skill-school { margin-bottom: 1rem; }
 .aspect > h2 { font-size: 1.24rem; padding: .65rem .9rem; border-left: .25rem solid var(--accent); background: var(--tone); color: var(--accent); }
 .cluster, .artifact, #skill-details, .skill-school { background: var(--surface); border: 1px solid var(--edge); border-radius: .4rem; padding: .9rem 1rem; }

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>飞升寻路 · Epic Encounters</title>
+  <link rel="stylesheet" href="site.css?v=4edf98d6ea67">
+  <link rel="stylesheet" href="path.css?v=8545ae6abcee">
+  <script src="path-data.js?v=716546750e86" defer></script>
+  <script src="path-engine.js?v=e7069d16cae5" defer></script>
+  <script src="path.js?v=27d5810204e9" defer></script>
+</head>
+<body class="planner-page">
+  <header class="toolbar planner-toolbar">
+    <div class="masthead">
+      <div>
+        <h1 data-en="Ascension paths">飞升寻路</h1>
+        <p data-en="Epic Encounters · Base EE">Epic Encounters · 仅 EE 原版</p>
+      </div>
+      <div class="masthead-actions">
+        <nav aria-label="站点栏目" data-en-label="Site pages">
+          <a href="index.html" data-reference="" data-en="Reference">资料查询</a>
+          <a href="ascension-path.html" aria-current="page" data-en="Path planner">飞升寻路</a>
+        </nav>
+        <select id="language" aria-label="语言" data-en-label="Language">
+          <option value="zh" lang="zh-CN">中文</option>
+          <option value="en" lang="en">English</option>
+        </select>
+      </div>
+    </div>
+  </header>
+  <main class="planner-layout">
+    <section class="planner-card picker" aria-labelledby="picker-title">
+      <div class="picker-tools">
+        <h2 id="picker-title" data-en="Target constellations">目标星座</h2>
+        <div id="core-target"></div>
+        <label class="visually-hidden" for="target-query" data-en="Filter constellations">筛选星座</label>
+        <input id="target-query" type="search" autocomplete="off" placeholder="搜索星座名称或具象" data-en-placeholder="Search constellations or embodiments">
+      </div>
+      <div id="target-groups" class="target-groups"></div>
+      <p id="no-target-matches" class="planner-muted" data-en="No matching constellations." hidden>没有匹配的星座。</p>
+    </section>
+    <section class="planner-card plan" aria-labelledby="plan-title">
+      <div class="plan-heading">
+        <h2 id="plan-title" data-en="Find a path">计算路线</h2>
+        <p id="selection-count" class="planner-muted" aria-live="polite"></p>
+      </div>
+      <p id="selection" class="target-summary" hidden></p>
+      <form id="planner-form">
+        <div class="planner-options">
+          <label class="core-field" title="先点满十字路口的五个核心节点，并全程保留" data-en-title="Allocate and keep all five Crossroads nodes">
+            <input id="full-core" type="checkbox">
+            <span data-en="Keep full Crossroads">保留完整核心</span>
+          </label>
+        </div>
+        <div class="planner-actions">
+          <button id="calculate" type="submit" data-en="Calculate" disabled>开始寻路</button>
+          <button id="cancel" type="button" data-en="Cancel" hidden>取消计算</button>
+        </div>
+      </form>
+      <p id="planner-status" class="planner-status" role="status" data-en="Select at least one target constellation.">请选择至少一个目标星座。</p>
+      <div id="planner-result" hidden>
+        <dl class="point-summary">
+          <div><dt data-en="Minimum points needed">最低所需点数</dt><dd id="peak"></dd></div>
+        </dl>
+        <div class="route-scroll" tabindex="0" role="region" aria-label="路线步骤" data-en-label="Path steps">
+          <ol id="route" class="route-track" role="list"></ol>
+        </div>
+      </div>
+      <noscript>请启用 JavaScript 以计算飞升路线。 Enable JavaScript to calculate an Ascension path.</noscript>
+    </section>
+  </main>
+</body>
+</html>
